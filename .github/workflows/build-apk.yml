@@ -19,20 +19,19 @@ jobs:
           set -e
           ZIP=$(find . -maxdepth 1 -type f -name "*.zip" | head -n 1)
           if [ -z "$ZIP" ]; then
-            echo "No se encontró ningún ZIP en la raíz del repo"
+            echo "No ZIP found"
             ls -la
             exit 1
           fi
-          echo "Usando ZIP: $ZIP"
+          echo "ZIP=$ZIP"
           mkdir -p project
           unzip -q "$ZIP" -d project
-          # Si el ZIP trae una carpeta sonyx-android/, usarla
           if [ -d project/sonyx-android ]; then
-            echo "PROJECT_DIR=project/sonyx-android" >> $GITHUB_ENV
+            echo "PROJECT_DIR=project/sonyx-android" >> "$GITHUB_ENV"
           else
-            echo "PROJECT_DIR=project" >> $GITHUB_ENV
+            echo "PROJECT_DIR=project" >> "$GITHUB_ENV"
           fi
-          ls -la project || true
+          ls -la project
           ls -la project/sonyx-android || true
 
       - name: Set up JDK 17
@@ -41,13 +40,33 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Install Android SDK
+        run: |
+          set -e
+          ANDROID_HOME="$HOME/android-sdk"
+          mkdir -p "$ANDROID_HOME/cmdline-tools"
+          curl -fsSL -o /tmp/cmdtools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+          rm -rf /tmp/cmdline-tools
+          unzip -q /tmp/cmdtools.zip -d /tmp
+          rm -rf "$ANDROID_HOME/cmdline-tools/latest"
+          mkdir -p "$ANDROID_HOME/cmdline-tools/latest"
+          mv /tmp/cmdline-tools/* "$ANDROID_HOME/cmdline-tools/latest/"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0"
 
       - name: Build debug APK
         working-directory: ${{ env.PROJECT_DIR }}
         run: |
+          set -e
           chmod +x gradlew
+          mkdir -p local.properties.dir
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
           ./gradlew assembleDebug --no-daemon --stacktrace
 
       - name: Upload APK
