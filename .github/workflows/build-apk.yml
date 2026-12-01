@@ -1,0 +1,58 @@
+name: Build SONYX APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master, principal ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Find and extract project ZIP
+        run: |
+          set -e
+          ZIP=$(find . -maxdepth 1 -type f -name "*.zip" | head -n 1)
+          if [ -z "$ZIP" ]; then
+            echo "No se encontró ningún ZIP en la raíz del repo"
+            ls -la
+            exit 1
+          fi
+          echo "Usando ZIP: $ZIP"
+          mkdir -p project
+          unzip -q "$ZIP" -d project
+          # Si el ZIP trae una carpeta sonyx-android/, usarla
+          if [ -d project/sonyx-android ]; then
+            echo "PROJECT_DIR=project/sonyx-android" >> $GITHUB_ENV
+          else
+            echo "PROJECT_DIR=project" >> $GITHUB_ENV
+          fi
+          ls -la project || true
+          ls -la project/sonyx-android || true
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Build debug APK
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: sonyx-debug-apk
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
