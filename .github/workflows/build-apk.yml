@@ -40,7 +40,6 @@ jobs:
               exit 1
             fi
           fi
-          echo "PROJECT_DIR will be used from env"
           find project -maxdepth 3 -type f | head -40
 
       - name: Set up JDK 17
@@ -74,35 +73,28 @@ jobs:
           set -e
           chmod +x gradlew || true
           echo "sdk.dir=$ANDROID_HOME" > local.properties
-          cat > gradle.properties << 'EOF'
-          org.gradle.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=512m -Dfile.encoding=UTF-8
-          android.useAndroidX=true
-          kotlin.code.style=official
-          android.nonTransitiveRClass=true
-          org.gradle.daemon=false
-          org.gradle.caching=true
-          org.gradle.parallel=false
-          EOF
-          echo "=== Project root ==="
+          printf '%s\n' \
+            'org.gradle.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=512m -Dfile.encoding=UTF-8' \
+            'android.useAndroidX=true' \
+            'kotlin.code.style=official' \
+            'android.nonTransitiveRClass=true' \
+            'org.gradle.daemon=false' \
+            'org.gradle.caching=true' \
+            'org.gradle.parallel=false' > gradle.properties
           ls -la
-          echo "=== Starting Gradle ==="
           ./gradlew assembleDebug --no-daemon --stacktrace
 
       - name: Locate APK
-        id: apk
         run: |
           set -e
-          echo "Searching for APK under $PROJECT_DIR"
           find "$PROJECT_DIR" -name "*.apk" -type f || true
           APK=$(find "$PROJECT_DIR" -path "*/outputs/apk/debug/*.apk" -type f | head -n 1)
           if [ -z "$APK" ]; then
-            echo "APK not found. Listing build outputs:"
+            echo "APK not found"
             find "$PROJECT_DIR" -type d -name outputs 2>/dev/null | head
-            find "$PROJECT_DIR/app" -type f 2>/dev/null | head -40
             exit 1
           fi
           echo "Found APK: $APK"
-          echo "path=$APK" >> "$GITHUB_OUTPUT"
           cp "$APK" "$GITHUB_WORKSPACE/sonyx-debug.apk"
 
       - name: Upload APK
