@@ -79,25 +79,36 @@ jobs:
             'kotlin.code.style=official' \
             'android.nonTransitiveRClass=true' \
             'org.gradle.daemon=false' \
-            'org.gradle.caching=true' \
-            'org.gradle.parallel=false' > gradle.properties
+            'org.gradle.caching=false' \
+            'org.gradle.parallel=false' \
+            'org.gradle.configuration-cache=false' > gradle.properties
           ls -la
-          ./gradlew assembleDebug --no-daemon --stacktrace
+          set +e
+          ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tee /tmp/sonyx-build.log
+          STATUS=${PIPESTATUS[0]}
+          echo ""
+          echo "========== ERRORES KOTLIN (e:) =========="
+          grep -E "^e: " /tmp/sonyx-build.log | head -60 || echo "(ninguna linea e:)"
+          echo "========== UNRESOLVED / ERROR =========="
+          grep -E "Unresolved reference|error: |What went wrong|Could not resolve|Could not find" /tmp/sonyx-build.log | head -40 || echo "(nada)"
+          echo "========== FIN RESUMEN =========="
+          exit $STATUS
 
       - name: Locate APK
+        if: success()
         run: |
           set -e
-          find "$PROJECT_DIR" -name "*.apk" -type f || true
           APK=$(find "$PROJECT_DIR" -path "*/outputs/apk/debug/*.apk" -type f | head -n 1)
           if [ -z "$APK" ]; then
             echo "APK not found"
-            find "$PROJECT_DIR" -type d -name outputs 2>/dev/null | head
+            find "$PROJECT_DIR" -name "*.apk" -type f || true
             exit 1
           fi
           echo "Found APK: $APK"
           cp "$APK" "$GITHUB_WORKSPACE/sonyx-debug.apk"
 
       - name: Upload APK
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: sonyx-debug-apk
