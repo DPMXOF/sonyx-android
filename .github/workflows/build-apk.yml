@@ -87,7 +87,7 @@ jobs:
           '
           echo "sdk.dir=$ANDROID_HOME" > local.properties
           printf '%s\n' \
-            'org.gradle.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=512m -Dfile.encoding=UTF-8' \
+            'org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8' \
             'android.useAndroidX=true' \
             'kotlin.code.style=official' \
             'android.nonTransitiveRClass=true' \
@@ -97,13 +97,15 @@ jobs:
             'org.gradle.configuration-cache=false' > gradle.properties
           ls -la
           set +e
-          ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tee /tmp/sonyx-build.log
+          ./gradlew assembleDebug --no-daemon 2>&1 | tee /tmp/sonyx-build.log
           STATUS=${PIPESTATUS[0]}
           echo ""
           echo "========== ERRORES KOTLIN (e:) =========="
-          grep -E "^e: " /tmp/sonyx-build.log | head -60 || echo "(ninguna linea e:)"
-          echo "========== UNRESOLVED / ERROR =========="
-          grep -E "Unresolved reference|error: |What went wrong|Could not resolve|Could not find" /tmp/sonyx-build.log | head -40 || echo "(nada)"
+          grep -E "^e: " /tmp/sonyx-build.log | head -40 || echo "(ninguna linea e:)"
+          echo "========== ERRORES D8 / GRADLE =========="
+          grep -E "FAILURE:|What went wrong|Caused by:|Error:|Execution failed|Could not resolve|Duplicate class" /tmp/sonyx-build.log | head -50 || echo "(nada)"
+          echo "========== ULTIMAS 30 LINEAS =========="
+          tail -n 30 /tmp/sonyx-build.log
           echo "========== FIN RESUMEN =========="
           exit $STATUS
 
